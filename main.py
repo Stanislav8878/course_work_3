@@ -1,71 +1,69 @@
-# main.py
-"""
-Точка входа: создание БД/таблиц, загрузка данных и интерактивный интерфейс для запросов через DBManager.
-"""
 from config import DBConfig
 from create_db import create_database_if_not_exists, create_tables
-from load_data import load_companies_list_and_vacancies
+from load_data import load_data
 from db_manager import DBManager
 
-# Список работодателей: можно заполнить заранее ID (employer_id).
-# Лучше заранее найти 10 employer_id через поиск (search_employers_by_name)
-# Ниже пример: пользователь должен заменить на реальные ids.
-EXAMPLE_EMPLOYER_IDS = [
-    # Примеры (замени на реальные employer_id):
-    12345, 23456, 34567, 45678, 56789, 67890, 78901, 89012, 90123, 10112
-]
+EXAMPLE_EMPLOYERS = {
+    "Яндекс": 1740,
+    "Яндекс.Еда": 9694561,
+    "Яндекс.Доставка": 10571093,
+    "Яндекс Практикум": 5008932,
+    "Т-Банк": 78638,
+    "Ozon": 2180,
+    "Wildberries": 87021,
+    "Сбербанк": 3529,
+    "SOKOLOV": 1038532,
+    "Самокат": 2460946
+}
 
 
-def run_cli():
+def main():
     cfg = DBConfig()
-    # Создать БД/таблицы
+
     create_database_if_not_exists(cfg)
     create_tables(cfg)
 
-    # Загрузить данные (раскомментируй и поставь реальные employer IDs)
-    print("Если хочешь загрузить вакансии с hh.ru — укажи список employer_id в main.py (EXAMPLE_EMPLOYER_IDS).")
-    choice = input("Загрузить данные сейчас? (y/N): ").strip().lower()
-    if choice == "y":
-        load_companies_list_and_vacancies(cfg, EXAMPLE_EMPLOYER_IDS)
+    if input("Загрузить данные с hh.ru? (y/N): ").lower() == "y":
+        load_data(cfg, EXAMPLE_EMPLOYERS)
 
-    mgr = DBManager(cfg)
+    db = DBManager(cfg)
+
     while True:
-        print("\nВыбери действие:")
-        print("1 — Показать компании и количество вакансий")
-        print("2 — Показать все вакансии")
-        print("3 — Показать среднюю зарплату")
-        print("4 — Вакансии с зарплатой выше средней")
-        print("5 — Поиск вакансий по ключевому слову")
-        print("0 — Выход")
-        cmd = input(">>> ").strip()
-        if cmd == "1":
-            for name, cnt in mgr.get_companies_and_vacancies_count():
-                print(f"{name}: {cnt} вакансий")
-        elif cmd == "2":
-            for comp, vac, sfrom, sto, curr, url in mgr.get_all_vacancies():
-                sal = "-"
-                if sfrom or sto:
-                    sal = f"{sfrom or ''} - {sto or ''} {curr or ''}"
-                print(f"{comp} | {vac} | {sal} | {url}")
-        elif cmd == "3":
-            avg = mgr.get_avg_salary()
-            print(f"Средняя зарплата по вакансиям: {avg:.2f}" if avg else "Средние данные отсутствуют.")
-        elif cmd == "4":
-            rows = mgr.get_vacancies_with_higher_salary()
-            if not rows:
-                print("Нет вакансий с зарплатой выше средней.")
-            for comp, vac, sal in rows:
-                print(f"{comp} | {vac} | {sal}")
-        elif cmd == "5":
-            kw = input("Введите ключевое слово (пример: python): ").strip()
-            rows = mgr.get_vacancies_with_keyword(kw)
-            for comp, vac, url in rows:
-                print(f"{comp} | {vac} | {url}")
-        elif cmd == "0":
+        print("""
+        1 — Компании и количество вакансий
+        2 — Все вакансии
+        3 — Средняя зарплата
+        4 — Вакансии выше средней зарплаты
+        5 — Поиск по ключевому слову
+        0 — Выход
+        """)
+        choice = input("Выбери пункт: ")
+
+        if choice == "1":
+            for c in db.get_companies_and_vacancies_count():
+                print(f"{c[0]} — {c[1]} вакансий")
+
+        elif choice == "2":
+            for v in db.get_all_vacancies():
+                print(f"{v[0]} | {v[1]} | {v[2]}–{v[3]} | {v[4]}")
+
+        elif choice == "3":
+            print(f"Средняя зарплата: {round(db.get_avg_salary() or 0, 2)}")
+
+        elif choice == "4":
+            for v in db.get_vacancies_with_higher_salary():
+                print(f"{v[0]} | {v[1]} | {round(v[2] or 0)} | {v[3]}")
+
+        elif choice == "5":
+            kw = input("Введите ключевое слово: ")
+            for v in db.get_vacancies_with_keyword(kw):
+                print(f"{v[0]} | {v[1]} | {v[2]}")
+
+        elif choice == "0":
             break
         else:
-            print("Неизвестная команда.")
+            print("Неверный ввод, попробуйте снова.")
 
 
 if __name__ == "__main__":
-    run_cli()
+    main()
